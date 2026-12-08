@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cursorbrawl"
+version = "0.1.0"
+description = "Lock-step arbitration engine for a two-player cursor tug-of-war"
+requires-python = ">=3.9"
+
+[tool.setuptools]
+packages = ["cursorbrawl"]
