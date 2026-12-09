@@ -11,10 +11,12 @@ protocol that turns a tick's set of competing claim requests into a single
 winner and an updated rope position), a curses-based rope renderer that
 turns a finished tick history into an animated tug-of-war in the terminal,
 a match recorder that serializes a full match -- every tick's requests and
-outcome -- to a JSON file that can be reloaded and replayed later, and a
+outcome -- to a JSON file that can be reloaded and replayed later, a
 local, read-only HTTP spectator server that renders the same match state
 as static HTML with an inline SVG rope track, for both live mirroring and
-file-based replay. Real CLI/agent process wiring is not built yet.
+file-based replay, and two toy reference combatants -- `naive-greedy` and
+`backoff-jitter` -- that demonstrate real contention by driving the engine
+themselves. Real CLI/agent process wiring is not built yet.
 
 ## Install
 
@@ -120,6 +122,36 @@ print(server.url)
 recorder.submit_tick({Player.A, Player.B})  # spectators watching `/` see this tick next
 server.stop()
 ```
+
+Watch two toy reference combatants fight over the cursor: `naive-greedy`
+requests the cursor on every single tick no matter what, while
+`backoff-jitter` requests normally but, after losing a contested tick,
+backs off for a randomized (seeded, so reproducible) number of ticks before
+trying again instead of immediately re-contesting:
+
+```
+python3 -m cursorbrawl.combatants --rope-length 8 --seed 3
+```
+
+This prints how many ticks were played, how many were contested, how many
+each side won, and the eventual winner. Or drive a match between them (or
+any two objects implementing `wants_cursor`) directly:
+
+```python
+from cursorbrawl import BackoffJitterCombatant, NaiveGreedyCombatant, Player, run_match
+
+engine = run_match(
+    {Player.A: NaiveGreedyCombatant(), Player.B: BackoffJitterCombatant(seed=3)},
+    rope_length=8,
+)
+print(engine.winner)
+```
+
+`run_match` drives both combatants' `wants_cursor(tick, player,
+previous_result)` against a fresh `ArbitrationEngine`, one tick at a time,
+until a winner is decided or a tick budget runs out; the resulting
+`engine.history` can be fed straight into the rope renderer, the match
+recorder, or the spectator server exactly like a hand-built sequence.
 
 Run the test suite with:
 
