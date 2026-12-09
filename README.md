@@ -14,9 +14,11 @@ a match recorder that serializes a full match -- every tick's requests and
 outcome -- to a JSON file that can be reloaded and replayed later, a
 local, read-only HTTP spectator server that renders the same match state
 as static HTML with an inline SVG rope track, for both live mirroring and
-file-based replay, and two toy reference combatants -- `naive-greedy` and
+file-based replay, two toy reference combatants -- `naive-greedy` and
 `backoff-jitter` -- that demonstrate real contention by driving the engine
-themselves. Real CLI/agent process wiring is not built yet.
+themselves, and a `cursorbrawl replay` command that deterministically
+re-renders a finished, recorded match from its JSON file. Real CLI/agent
+process wiring is not built yet.
 
 ## Install
 
@@ -92,6 +94,30 @@ recorded requests back through a brand-new `ArbitrationEngine` and checks,
 tick by tick, that the deterministic engine reproduces exactly what was
 recorded, which also means a hand-edited or corrupted match file is
 detected rather than silently accepted.
+
+Deterministically replay a finished, recorded match from its JSON file.
+Before rendering anything, this re-runs the recorded requests through a
+fresh `ArbitrationEngine` (the same check `replay_match` does) and refuses
+to render a file whose outcomes don't match what the deterministic engine
+actually produces:
+
+```
+cursorbrawl replay match.json
+```
+
+By default this animates the match as a curses rope, like `cursorbrawl.tui`
+but driven from the file instead of a hardcoded sequence (requires a real
+terminal). Pass `--text` to print plain-text frames instead, for pipes,
+logs, or scripting, and `--delay SECONDS` to change the pace of the curses
+animation (default `0.2`):
+
+```
+cursorbrawl replay match.json --text
+```
+
+`cursorbrawl replay ...` is installed as a console script by `pyproject.toml`;
+the same command also works as `python3 -m cursorbrawl replay match.json`
+without installing the package.
 
 Serve a recorded match for spectators over local HTTP, as static HTML
 pages with an inline SVG rope track:

@@ -8,5 +8,8 @@ version = "0.1.0"
 description = "Lock-step arbitration engine for a two-player cursor tug-of-war"
 requires-python = ">=3.9"
 
+[project.scripts]
+cursorbrawl = "cursorbrawl.cli:main"
+
 [tool.setuptools]
 packages = ["cursorbrawl"]
