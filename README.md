@@ -3,16 +3,18 @@
 A terminal TUI where two local CLI processes, or two AI agents, issue
 lock-step requests for exclusive write access to one shared cursor, and
 every contested tick is resolved and rendered live as a tug-of-war rope
-animation. A built-in local HTTP server will mirror the same match state
-so spectators can watch the fight unfold in a browser.
+animation. A built-in local HTTP server mirrors the same match state so
+spectators can watch the fight unfold in a browser.
 
 This milestone adds the arbitration engine (the deterministic lock-step
 protocol that turns a tick's set of competing claim requests into a single
 winner and an updated rope position), a curses-based rope renderer that
 turns a finished tick history into an animated tug-of-war in the terminal,
-and a match recorder that serializes a full match -- every tick's requests
-and outcome -- to a JSON file that can be reloaded and replayed later. The
-HTTP spectator mirror and real CLI/agent process wiring are not built yet.
+a match recorder that serializes a full match -- every tick's requests and
+outcome -- to a JSON file that can be reloaded and replayed later, and a
+local, read-only HTTP spectator server that renders the same match state
+as static HTML with an inline SVG rope track, for both live mirroring and
+file-based replay. Real CLI/agent process wiring is not built yet.
 
 ## Install
 
@@ -88,6 +90,36 @@ recorded requests back through a brand-new `ArbitrationEngine` and checks,
 tick by tick, that the deterministic engine reproduces exactly what was
 recorded, which also means a hand-edited or corrupted match file is
 detected rather than silently accepted.
+
+Serve a recorded match for spectators over local HTTP, as static HTML
+pages with an inline SVG rope track:
+
+```
+python3 -m cursorbrawl.server match.json
+```
+
+This binds to `127.0.0.1:8765` by default (override with `--host`/`--port`)
+and serves three read-only routes: `/` (the latest tick), `/tick/<n>`
+(replay a specific tick, with prev/next links), and `/match.json` (the raw
+record as JSON). The server never makes outbound network calls of its own
+-- it only answers requests made against itself, and every response is
+computed fresh from whatever `MatchRecord` it was given.
+
+The same server can mirror a match *live* instead of replaying a finished
+one, by pointing it at a recorder's `to_record` method, which is called
+again on every request:
+
+```python
+from cursorbrawl import MatchRecorder, Player, SpectatorServer
+
+recorder = MatchRecorder(rope_length=5)
+server = SpectatorServer(recorder.to_record, port=0)  # port=0 picks a free port
+server.start()  # serves on a background thread
+print(server.url)
+
+recorder.submit_tick({Player.A, Player.B})  # spectators watching `/` see this tick next
+server.stop()
+```
 
 Run the test suite with:
 
