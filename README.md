@@ -8,10 +8,11 @@ so spectators can watch the fight unfold in a browser.
 
 This milestone adds the arbitration engine (the deterministic lock-step
 protocol that turns a tick's set of competing claim requests into a single
-winner and an updated rope position) and a curses-based rope renderer that
-turns a finished tick history into an animated tug-of-war in the terminal.
-The HTTP spectator mirror and real CLI/agent process wiring are not built
-yet.
+winner and an updated rope position), a curses-based rope renderer that
+turns a finished tick history into an animated tug-of-war in the terminal,
+and a match recorder that serializes a full match -- every tick's requests
+and outcome -- to a JSON file that can be reloaded and replayed later. The
+HTTP spectator mirror and real CLI/agent process wiring are not built yet.
 
 ## Install
 
@@ -57,6 +58,36 @@ engine = ArbitrationEngine(rope_length=5)
 result = engine.submit_tick({Player.A, Player.B})  # contested tick
 print(render_frame(result, rope_length=5))
 ```
+
+Record the bundled demo sequence to a JSON file and replay it back,
+verifying that replaying the recorded requests through a fresh engine
+reproduces the exact same outcomes:
+
+```
+python3 -m cursorbrawl.recorder match.json
+```
+
+Or record and replay a match directly:
+
+```python
+from cursorbrawl import MatchRecorder, load_match, replay_match, save_match, Player
+
+recorder = MatchRecorder(rope_length=5)
+recorder.submit_tick({Player.A, Player.B})
+save_match("match.json", recorder.to_record())
+
+record = load_match("match.json")  # requests plus outcomes, one entry per tick
+engine = replay_match(record)      # re-runs the requests, raises ValueError on mismatch
+```
+
+A `MatchRecord` is plain JSON: a schema version, the rope length, the final
+winner (or `null` if undecided), and one entry per tick with that tick's
+requesting players and the outcome the engine assigned. `replay_match` is
+what makes the file "replayable" rather than just a log: it feeds the
+recorded requests back through a brand-new `ArbitrationEngine` and checks,
+tick by tick, that the deterministic engine reproduces exactly what was
+recorded, which also means a hand-edited or corrupted match file is
+detected rather than silently accepted.
 
 Run the test suite with:
 
